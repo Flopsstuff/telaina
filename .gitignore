@@ -1,0 +1,24 @@
+# Secrets
+.env
+
+# Aina's real system prompt and the notes about it; prompts/aina-phone.example.md is the public example
+prompts/aina-phone.md
+private/
+
+# The book base: copyrighted texts and what is generated from them (catalog.json)
+books/
+
+# Recorded conversations and scratch audio
+recordings/
+
+# Records of telephone calls: numbers, transcripts, audio
+calls/
+*.wav
+
+# Python
+__pycache__/
+*.egg-info/
+.venv/
+
+# macOS
+.DS_Store

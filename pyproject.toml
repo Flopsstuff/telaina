@@ -1,0 +1,26 @@
+[project]
+name = "telaina"
+version = "0.1.0"
+description = "Aina, the AI host of the Bookworm channel, answers the phone and talks about the books she has read"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = [
+    "websockets>=14",
+]
+
+[project.optional-dependencies]
+# Microphone and headphones on the development machine; the Raspberry Pi talks through the modem instead.
+local = ["sounddevice>=0.5"]
+# The modem on the Raspberry Pi: Telaius gives the tty ports, the PCM aligner and the modem lock.
+phone = ["telaius @ git+https://github.com/Flopsstuff/telaius.git"]
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project.scripts]
+telaina = "telaina.cli:main"
+
+[tool.setuptools]
+packages = ["telaina"]

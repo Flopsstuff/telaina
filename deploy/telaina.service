@@ -1,0 +1,25 @@
+# systemd user unit: Aina answers incoming calls.
+#
+#   mkdir -p ~/.config/systemd/user && cp deploy/telaina.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user start telaina        # until the next reboot
+#   systemctl --user enable telaina       # and at every boot
+#   journalctl --user -u telaina -f
+#
+# The paths assume the repository in ~/projects/telaina with its own .venv and .env.
+[Unit]
+Description=Telaina: Aina answers the telephone and talks about books
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/projects/telaina
+ExecStart=%h/projects/telaina/.venv/bin/telaina serve
+Restart=on-failure
+RestartSec=15
+# SIGTERM ends a running call politely: hang up, save the record.
+TimeoutStopSec=20
+
+[Install]
+WantedBy=default.target
