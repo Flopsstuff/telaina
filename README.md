@@ -1,3 +1,5 @@
+![A telephone receiver and an open book connected by a glowing voice waveform](assets/telaina-hero.jpg)
+
 # Telaina
 
 Aina answers a telephone call and talks about books.
