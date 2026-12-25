@@ -109,6 +109,8 @@ class Conversation:
         self.turn_done = asyncio.Event()
         self._calls = []
         self._lines = {}
+        self._growing = None  # the key of the caller's line that is still being transcribed
+        self._reported = set()  # the keys of the lines that on_line has got
         self._t0 = time.monotonic()
         self._speech_stopped = None
 
@@ -129,8 +131,13 @@ class Conversation:
             "type": "message", "role": "user", "content": [{"type": "input_text", "text": text}]}}))
         await self.ws.send(json.dumps({"type": "response.create"}))
 
-    def _add_line(self, role, key, text):
-        """Keep the final text per conversation item; a later event for the same item replaces it."""
+    def _add_line(self, role, key, text, growing=False):
+        """Keep the final text per conversation item; a later event for the same item replaces it.
+
+        The transcription of the caller's speech arrives several times while the line grows, and the
+        versions differ in more than their endings. `on_line` gets such a line once: when Aina's
+        next line, a function call or the end of the conversation shows that it is complete.
+        """
         text = (text or "").strip()
         if not text:
             return
@@ -140,8 +147,24 @@ class Conversation:
             self.transcript.append({"t": round(time.monotonic() - self._t0, 2), "role": role, "text": text})
         else:
             self.transcript[index]["text"] = text
+        if growing:
+            if key not in self._reported:
+                if self._growing not in (None, key):
+                    self.flush()
+                self._growing = key
+            return
+        self.flush()
+        self._reported.add(key)
         if self.on_line:
             self.on_line(role, text)
+
+    def flush(self):
+        """Report the caller's line that was still growing."""
+        key, self._growing = self._growing, None
+        if key is not None and key not in self._reported:
+            self._reported.add(key)
+            if self.on_line:
+                self.on_line("user", self.transcript[self._lines[key]]["text"])
 
     async def run(self):
         """Consume server events until the connection closes or the task is cancelled."""
@@ -165,7 +188,7 @@ class Conversation:
             elif "transcript" in t and t.endswith((".done", ".completed")):
                 role = "user" if "input_audio" in t else "aina"
                 self._add_line(role, ev.get("item_id") or f"{role}-{len(self.transcript)}",
-                               ev.get("transcript") or ev.get("text"))
+                               ev.get("transcript") or ev.get("text"), growing=role == "user")
             elif t == "response.function_call_arguments.done":
                 self._calls.append(ev)
             elif t == "response.done":
@@ -181,6 +204,8 @@ class Conversation:
     async def _finish_response(self):
         """Answer every function call of the response, then let the model go on with the results."""
         calls, self._calls = self._calls, []
+        if calls:
+            self.flush()
         if not calls:
             self.turn_done.set()
             return

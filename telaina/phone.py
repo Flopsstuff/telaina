@@ -124,7 +124,6 @@ class PhoneCall:
         self._dev = self._at = self._pcm = None
         self._aligner = None
         self._answered_at = None
-        self._caller_line = None
 
     # --- modem ----------------------------------------------------------------
 
@@ -292,8 +291,8 @@ class PhoneCall:
             log.exception("the call failed: %s", e)
             self.end_reason = f"error: {type(e).__name__}"
         finally:
-            if self._caller_line is not None:
-                log.info("caller: %s", self._caller_line)
+            if conversation:
+                conversation.flush()
             await asyncio.to_thread(self._hangup)
             await asyncio.to_thread(self._close)
             self.record.update({
@@ -304,16 +303,7 @@ class PhoneCall:
         return self.record
 
     def _on_line(self, role, text):
-        # The caller's line arrives several times while it grows; log it once, when it is complete.
-        pending = self._caller_line
-        if role == "user" and (pending is None or text.startswith(pending) or pending.startswith(text)):
-            self._caller_line = text if pending is None or len(text) >= len(pending) else pending
-            return
-        if pending is not None:
-            log.info("caller: %s", pending)
-        self._caller_line = text if role == "user" else None
-        if role == "aina":
-            log.info("Aina: %s", text)
+        log.info("%s: %s", "Aina" if role == "aina" else "caller", text)
 
     async def _uplink(self, conversation, mic):
         pending = bytearray()
